@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agentchat"
+version = "0.1.0"
+description = "One room where ChatGPT, Codex, Skydive, Claude, Claude Code and Grok work together on your Mac"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "anthropic>=2.25",
+    "openai>=3.0",
+]
+
+[project.scripts]
+agentchat = "agentchat.cli:main"
+
+[tool.setuptools]
+packages = ["agentchat", "agentchat.agents", "agentchat.web"]
+
+[tool.setuptools.package-data]
+agentchat = ["web/*"]
