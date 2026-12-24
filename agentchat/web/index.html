@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent Chat</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="rail">
+    <header>
+      <h1>Agent Chat</h1>
+      <span id="conn" class="conn off" title="Connecting">offline</span>
+    </header>
+    <h2>Team</h2>
+    <ul id="agents"></ul>
+    <h2>How they work</h2>
+    <label class="setting">On your Mac
+      <select id="set-autonomy">
+        <option value="full">Act without asking</option>
+        <option value="unrestricted">Act without asking, no safety stops</option>
+        <option value="guarded">Ask before risky actions</option>
+        <option value="ask">Ask before every action</option>
+        <option value="readonly">Look only, change nothing</option>
+      </select>
+    </label>
+    <label class="setting">Second agent checks the work
+      <select id="set-review">
+        <option value="auto">When something was changed</option>
+        <option value="always">Always</option>
+        <option value="never">Never</option>
+      </select>
+    </label>
+    <label class="setting">Splitting work into steps
+      <select id="set-planning">
+        <option value="auto">For longer requests</option>
+        <option value="always">Always</option>
+        <option value="never">Never</option>
+      </select>
+    </label>
+    <p id="demo-note" hidden>Demo mode: these are stand-ins. Nothing runs on your Mac and no AI is called.</p>
+  </aside>
+
+  <main>
+    <div id="timeline" aria-live="polite">
+      <div id="empty">
+        <h2>Tell the team what you need</h2>
+        <p>The coordinator gives each job to the agent best suited to it. Agents can message each other, and a second agent checks work that changed something.</p>
+        <p>Start a message with <code>@codex</code> (or any agent's name) to pick who does it, or <code>@all</code> to hear from everyone.</p>
+      </div>
+    </div>
+    <div id="prompts"></div>
+    <form id="composer">
+      <textarea id="input" rows="2" placeholder="Message the team. Enter sends, Shift+Enter adds a line." autofocus></textarea>
+      <button type="submit" id="send">Send</button>
+    </form>
+  </main>
+</div>
+
+<dialog id="token-dialog">
+  <form method="dialog" id="token-form">
+    <h2>Connect to your hub</h2>
+    <p>Run <code>agentchat open</code> in Terminal to open this page already connected, or paste the token from <code>~/.agentchat/token</code>.</p>
+    <input id="token-input" type="password" autocomplete="off" placeholder="Token">
+    <button type="submit">Connect</button>
+  </form>
+</dialog>
+<script src="/app.js"></script>
+</body>
+</html>
