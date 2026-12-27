@@ -36,7 +36,9 @@ class ClaudeAgent(Agent):
             return True, ""
         if (Path.home() / ".config" / "anthropic").exists():
             return True, ""
-        return False, ("no Anthropic credentials: run `ant auth login`, or "
+        other = self.sign_in_option()
+        return False, ("no Anthropic credentials: " + (f"{other}, or " if other else "")
+                       + "run `ant auth login`, or "
                        "`agentchat keys set ANTHROPIC_API_KEY`")
 
     def _request_kwargs(self, system: str, messages: list, tools: list) -> dict:

@@ -239,6 +239,121 @@ class Codex(CLICase):
         self.assertIn(("reply", "grok", "codex"), trail)
 
 
+class SignInRoute(CLICase):
+    """Claude and ChatGPT reached through the Claude Code / Codex sign-ins."""
+
+    def setUp(self):
+        super().setUp()
+        # No API keys, and no `ant auth login` profile either.
+        for key in ("OPENAI_API_KEY", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+            self._old = getattr(self, "_old", {})
+            self._old[key] = os.environ.pop(key, None)
+        self._old["HOME"] = os.environ.get("HOME")
+        os.environ["HOME"] = self.home
+        for name, command in (("claude", "claude"), ("chatgpt", "codex")):
+            self.cfg["agents"][name]["login_command"] = os.path.join(self.home, command)
+
+    def tearDown(self):
+        super().tearDown()
+        for key, value in self._old.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
+
+    def build(self):
+        from agentchat.agents import build_agents
+        return build_agents(self.cfg)
+
+    def test_without_keys_both_use_the_sign_ins(self):
+        agents = self.build()
+        self.assertIsInstance(agents["claude"], ClaudeCodeAgent)
+        self.assertIsInstance(agents["chatgpt"], CodexAgent)
+        self.assertEqual(agents["claude"].via, "Claude Code sign-in")
+        self.assertEqual(agents["chatgpt"].via, "Codex sign-in")
+        self.assertEqual(agents["chatgpt"].label, "ChatGPT")
+        self.assertEqual(agents["chatgpt"].available(), (True, ""))
+        self.assertEqual(agents["chatgpt"].describe()["via"], "Codex sign-in")
+        # The agents that were always command-line tools are unchanged.
+        self.assertIsNone(agents["codex"].via)
+
+    def test_a_stored_key_wins_in_auto_mode(self):
+        from agentchat.agents.openai_api import OpenAICompatAgent
+        from agentchat.agents.claude_api import ClaudeAgent
+        os.environ["OPENAI_API_KEY"] = "sk-test"
+        os.environ["ANTHROPIC_API_KEY"] = "sk-ant-test"
+        agents = self.build()
+        self.assertIsInstance(agents["chatgpt"], OpenAICompatAgent)
+        self.assertIsInstance(agents["claude"], ClaudeAgent)
+        self.assertIsNone(agents["chatgpt"].via)
+
+    def test_connect_setting_forces_either_route(self):
+        from agentchat.agents.openai_api import OpenAICompatAgent
+        os.environ["OPENAI_API_KEY"] = "sk-test"
+        self.cfg["agents"]["chatgpt"]["connect"] = "login"
+        self.assertIsInstance(self.build()["chatgpt"], CodexAgent)
+        del os.environ["OPENAI_API_KEY"]
+        self.cfg["agents"]["chatgpt"]["connect"] = "api"
+        agent = self.build()["chatgpt"]
+        self.assertIsInstance(agent, OpenAICompatAgent)
+        self.assertEqual(agent.available()[1],
+                         "no API key: run `agentchat keys set OPENAI_API_KEY`")
+
+    def test_neither_set_up_names_both_ways_to_fix_it(self):
+        self.cfg["agents"]["chatgpt"]["login_command"] = "/nonexistent/codex"
+        self.cfg["agents"]["claude"]["login_command"] = "/nonexistent/claude"
+        agents = self.build()
+        ok, reason = agents["chatgpt"].available()
+        self.assertFalse(ok)
+        self.assertIn("codex login", reason)
+        self.assertIn("agentchat keys set OPENAI_API_KEY", reason)
+        ok, reason = agents["claude"].available()
+        self.assertFalse(ok)
+        self.assertIn("/login", reason)
+        self.assertIn("ant auth login", reason)
+
+    def test_grok_has_no_sign_in_route(self):
+        os.environ.pop("XAI_API_KEY", None)
+        agent = self.build()["grok"]
+        self.assertIsNone(agent.via)
+        self.assertEqual(agent.available()[1],
+                         "no API key: run `agentchat keys set XAI_API_KEY`")
+
+    def test_bad_connect_value_is_rejected(self):
+        from agentchat import config as config_mod
+        self.cfg["agents"]["chatgpt"]["connect"] = "browser"
+        with self.assertRaises(config_mod.ConfigError):
+            config_mod.validate(self.cfg)
+
+    def test_chatgpt_answers_through_codex_as_itself(self):
+        agents = self.build()
+        hub = Hub(self.cfg, agents={"chatgpt": agents["chatgpt"],
+                                    "claude": agents["claude"]}, store_path=":memory:")
+        _HUBS.append(hub)
+        task = hub.submit("@chatgpt compare these two plans")
+        task = hub.wait(task["id"], 30)
+        self.assertEqual(task["status"], "done", task["error"])
+        self.assertEqual(task["result"], "codex finished")
+        rec = self.recorded()
+        self.assertEqual(rec["argv"][0], "exec")
+        self.assertNotIn("-m", rec["argv"])        # not the API's model name
+        self.assertIn("You are ChatGPT", rec["prompt"])
+        self.assertIn("compare these two plans", rec["prompt"])
+
+    def test_claude_plans_and_answers_through_claude_code(self):
+        agents = self.build()
+        self.cfg["planning"] = "always"
+        hub = Hub(self.cfg, agents={"claude": agents["claude"]}, store_path=":memory:")
+        _HUBS.append(hub)
+        task = hub.submit("write a short welcome note")
+        task = hub.wait(task["id"], 30)
+        self.assertEqual(task["status"], "done", task["error"])
+        self.assertEqual(task["result"], "claude code finished")
+        argv = self.recorded()["argv"]
+        self.assertNotIn("--model", argv)
+        self.assertEqual(self.recorded()["env"]["AGENTCHAT_AGENT"], "claude")
+
+
 class Generic(CLICase):
     def test_custom_command_agent(self):
         cfg = {"type": "cli", "label": "Echo", "argv": ["/bin/cat"], "skills": {"quick": 1}}

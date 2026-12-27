@@ -188,7 +188,7 @@ function renderAgents() {
     item.appendChild(avatar(agent.name));
     const box = el("div");
     const name = el("div", "agent-name");
-    let cls = "ready", text = "Ready";
+    let cls = "ready", text = agent.via ? "Ready \u00B7 " + agent.via : "Ready";
     if (!agent.available) { cls = "bad"; text = "Not set up: " + agent.reason; }
     else if (agent.resting_s > 0) { cls = "bad"; text = `Resting ${agent.resting_s}s after errors`; }
     else if (agent.busy > 0) { cls = "busy"; text = "Working"; }

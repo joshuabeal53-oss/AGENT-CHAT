@@ -107,6 +107,10 @@ DEFAULTS: dict[str, Any] = {
             "model": "claude-opus-5-6",
             "effort": "high",
             "fallbacks": True,
+            # auto: the API when it has credentials, otherwise the Claude Code
+            # sign-in (your Claude subscription). Or force "api" / "login".
+            "connect": "auto",
+            "login_via": "claude_code",
             "strengths": "Careful reasoning, planning, long-form writing and "
                          "review. Can run commands, files and AppleScript on the Mac.",
             "skills": {"writing": 0.95, "research": 0.9, "planning": 0.95,
@@ -121,6 +125,10 @@ DEFAULTS: dict[str, Any] = {
             "model": "gpt-6.3-astra",
             "api_key_env": "OPENAI_API_KEY",
             "base_url": None,
+            # auto: the API when it has a key, otherwise the Codex sign-in
+            # (your ChatGPT subscription). Or force "api" / "login".
+            "connect": "auto",
+            "login_via": "codex",
             "strengths": "Broad general knowledge, analysis, writing and image "
                          "understanding. Can run commands, files and AppleScript.",
             "skills": {"research": 0.9, "writing": 0.85, "planning": 0.85,
@@ -220,6 +228,10 @@ def validate(cfg: dict) -> None:
                               "digits and underscores")
         if "type" not in agent:
             raise ConfigError(f"agent {name}: missing \"type\"")
+        if agent.get("connect", "auto") not in ("auto", "api", "login"):
+            raise ConfigError(f"agent {name}: \"connect\" must be auto, api or login")
+        if agent.get("login_via") not in (None, "claude_code", "codex"):
+            raise ConfigError(f"agent {name}: \"login_via\" must be claude_code or codex")
         for skill, score in agent.get("skills", {}).items():
             if skill not in SKILLS:
                 raise ConfigError(f"agent {name}: unknown skill {skill!r}")

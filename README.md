@@ -20,7 +20,7 @@ Claude   ChatGPT    Grok    Claude Code  Codex     Skydive
 
 Read this first, because it changes what you should expect on day one.
 
-**Tested** (110 automated tests, all passing, plus a browser check of the chat page):
+**Tested** (118 automated tests, all passing, plus a browser check of the chat page):
 
 - Routing, planning, parallel steps, agents asking each other, review by a second agent, retries, falling back to another agent, cancelling, restart recovery.
 - The safety rules for commands, files and AppleScript.
@@ -62,20 +62,44 @@ and open the address it prints.
 
 Run `agentchat doctor` at any time to see what is still missing. The team works with whichever agents are set up; the rest are skipped.
 
-| Agent | How the hub reaches it | What you do once |
+### The quick way: sign in through your browser
+
+Two browser sign-ins connect four of the six agents, with no API keys:
+
+```sh
+claude          # then type /login and finish in the browser (your Claude account)
+codex login     # finishes in the browser (your ChatGPT account)
+```
+
+Both sign-in pages offer "Continue with Google". After that:
+
+| Agent | Works through | Paid by |
 |---|---|---|
-| **Claude Code** | the `claude` command | Install Claude Code, run `claude`, sign in with `/login`. Uses your Claude subscription. |
-| **Codex** | the `codex` command | `npm install -g @openai/codex`, then `codex login`. Uses your ChatGPT subscription. |
-| **Claude** | Anthropic API | `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. With a key instead: `agentchat keys set ANTHROPIC_API_KEY`. |
-| **ChatGPT** | OpenAI API | Create an API key at platform.openai.com, then `agentchat keys set OPENAI_API_KEY`. |
-| **Grok** | xAI API | Create an API key at console.x.ai, then `agentchat keys set XAI_API_KEY`. |
-| **Skydive** | the ChatGPT Mac app | Install the ChatGPT app, sign in, turn Skydive on. See "Skydive" below. |
+| **Claude Code** | the `claude` command | your Claude subscription |
+| **Claude** | the same `claude` sign-in | your Claude subscription |
+| **Codex** | the `codex` command (`npm install -g @openai/codex` to install it) | your ChatGPT subscription |
+| **ChatGPT** | the same `codex` sign-in | your ChatGPT subscription |
+| **Skydive** | the ChatGPT Mac app: install it, sign in, turn Skydive on. See "Skydive" below. | your ChatGPT subscription |
+| **Grok** | xAI's API, which has no browser sign-in: create a key at console.x.ai (you can sign in to that site with Google), then `agentchat keys set XAI_API_KEY` | xAI, per use |
 
-`agentchat keys set` asks for the key without showing it and stores it in the macOS Keychain. Keys are never written to the chat, the log, or handed to the commands agents run.
+`agentchat agents` shows which route each agent is using, for example `ready (through the Codex sign-in)`.
 
-API use (Claude, ChatGPT, Grok) is billed per use by each company, separately from your subscriptions. Claude Code and Codex use your subscriptions.
+When Claude and ChatGPT run through these sign-ins they are the Claude Code and Codex programs answering under another name: same account, their own tools, and the model that program uses by default (set `"login_model"` to choose one).
 
-Two things about the Claude connection:
+### Optional: API keys
+
+Claude and ChatGPT can instead use their companies' pay-per-use APIs. When a key is stored the hub uses it; when none is, it uses the sign-in above. To force one, set `"connect": "api"` or `"connect": "login"` for that agent.
+
+| Agent | What you do once |
+|---|---|
+| **Claude** | `ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart`. With a key instead: `agentchat keys set ANTHROPIC_API_KEY`. |
+| **ChatGPT** | Create an API key at platform.openai.com, then `agentchat keys set OPENAI_API_KEY`. |
+
+`agentchat keys set` asks for the key without showing it and stores it in the macOS Keychain. Keys are never written to the chat, the log, or handed to the commands agents run. API use is billed per use by each company, separately from your subscriptions.
+
+Through the API, the hub runs each command for the agent, so it can pause the catastrophic ones and it logs every one. Through the sign-ins, Claude and ChatGPT run their own commands like Claude Code and Codex do (see "How much freedom the agents have").
+
+Two things about Claude's API connection:
 
 - It uses the model `claude-opus-5-6`, which requires an Anthropic organisation with 30-day data retention (the default). Under a zero-retention agreement, set `"model": "claude-opus-5-5"` for the `claude` agent.
 - If a safety filter declines a request, Anthropic's API automatically re-runs it on a fallback model. Turn that off with `"fallbacks": false` for the `claude` agent.
@@ -152,7 +176,7 @@ Set under **How they work > On your Mac** in the chat page, or `"autonomy"` in `
 
 **The one exception in the default level.** A short list of commands that can destroy the machine still pauses for your OK even in `full`: deleting a whole top-level folder (your home folder, `/Applications`, a whole drive), erasing or formatting a disk, `sudo rm`, shutting down or restarting, turning off macOS security features, deleting Keychain items, and deleting user accounts. Choose `unrestricted` if you want nothing to pause at all.
 
-**What that exception does not cover.** It applies to commands that Claude, ChatGPT and Grok run through the hub. Claude Code and Codex are separate programs that run their own commands; in `full` and `unrestricted` the hub starts them with their own permission checks switched off, and it cannot see or pause their individual commands. In `guarded`, Claude Code runs in its own auto-approval mode and Codex is confined to the working folder.
+**What that exception does not cover.** It applies to commands that Grok, and Claude and ChatGPT when they use API keys, run through the hub. When Claude and ChatGPT use the browser sign-ins they behave like Claude Code and Codex here. Claude Code and Codex are separate programs that run their own commands; in `full` and `unrestricted` the hub starts them with their own permission checks switched off, and it cannot see or pause their individual commands. In `guarded`, Claude Code runs in its own auto-approval mode and Codex is confined to the working folder.
 
 The checks are pattern matches on the command text. They catch mistakes; they are not a security boundary, and a determined or confused agent can phrase a destructive command in a way they miss. Keep backups (Time Machine) of anything you cannot afford to lose.
 
@@ -202,7 +226,8 @@ Consequences:
   "agents": {
     "chatgpt": { "model": "gpt-6.3-astra", "api": "responses" },   // api: responses | chat
     "grok":    { "model": "grok-4.7" },
-    "claude":  { "model": "claude-opus-5-6", "effort": "high", "fallbacks": true },
+    "claude":  { "model": "claude-opus-5-6", "effort": "high", "fallbacks": true,
+                 "connect": "auto" },          // connect: auto | api | login
     "codex":   { "model": null, "timeout_s": 1800 },
     "skydive": { "enabled": true, "auto_submit": true },
     // Change who is preferred for a kind of work (0 to 1):
