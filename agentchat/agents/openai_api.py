@@ -30,7 +30,9 @@ class OpenAICompatAgent(Agent):
     def available(self) -> tuple[bool, str]:
         if os.environ.get(self.key_env):
             return True, ""
-        return False, f"no API key: run `agentchat keys set {self.key_env}`"
+        other = self.sign_in_option()
+        return False, ("no API key: " + (f"{other}, or " if other else "")
+                       + f"run `agentchat keys set {self.key_env}`")
 
     def _client(self) -> openai.OpenAI:
         return openai.OpenAI(api_key=os.environ.get(self.key_env),

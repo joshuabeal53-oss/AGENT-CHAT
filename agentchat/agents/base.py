@@ -68,6 +68,7 @@ class Agent:
     acts_directly = False      # has its own way to change the Mac (a CLI agent)
     uses_hub_tools = False     # acts through the hub's policy-checked tools
     needs_human = False        # cannot report back by itself (Skydive)
+    via = None                 # set when reached through another tool's sign-in
 
     def __init__(self, name: str, cfg: dict, settings: dict):
         self.name = name
@@ -93,4 +94,13 @@ class Agent:
         return {"name": self.name, "label": self.label, "type": self.type,
                 "strengths": self.strengths, "skills": self.skills,
                 "available": ok, "reason": reason,
-                "model": self.cfg.get("model"), "needs_human": self.needs_human}
+                "model": self.cfg.get("model"), "needs_human": self.needs_human,
+                "via": self.via}
+
+    def sign_in_option(self) -> str:
+        """For "not set up" messages: the browser sign-in that also works."""
+        route = self.cfg.get("login_via")
+        if self.cfg.get("connect", "auto") == "api":
+            return ""
+        return {"claude_code": "install Claude Code and sign in (`claude`, then /login)",
+                "codex": "install Codex and sign in (`codex login`)"}.get(route, "")

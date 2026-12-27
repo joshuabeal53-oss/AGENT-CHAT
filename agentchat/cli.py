@@ -30,7 +30,10 @@ STARTER_CONFIG = """{
   // "agents": {
   //   "chatgpt": { "model": "gpt-6.3-astra" },
   //   "grok":    { "model": "grok-4.7" },
-  //   "skydive": { "enabled": true }
+  //   "skydive": { "enabled": true },
+  //   // Claude and ChatGPT use an API key when one is stored, otherwise the
+  //   // Claude Code / Codex sign-in. Force one with "api" or "login":
+  //   "claude":  { "connect": "login" }
   // }
 }
 """
@@ -243,6 +246,8 @@ def cmd_agents(args, cfg) -> int:
         agents = [a.describe() for a in build_agents(cfg).values()]
     for info in agents:
         state = "ready" if info["available"] else f"not set up: {info['reason']}"
+        if info["available"] and info.get("via"):
+            state += f" (through the {info['via']})"
         model = f"  [{info['model']}]" if info.get("model") else ""
         _out(f"{info['name']:<12} {info['label']:<12} {state}{model}")
         _out(f"{'':<12} {info['strengths']}")
@@ -276,6 +281,8 @@ def cmd_doctor(args, cfg) -> int:
             _out(f"[ ] {agent.label:<12} not set up: {reason}")
             continue
         line = f"[x] {agent.label:<12} set up"
+        if agent.via:
+            line += f" through the {agent.via}"
         key = agent.cfg.get("api_key_env")
         if key and key in sources:
             line += f" (key from {sources[key]})"
